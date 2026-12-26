@@ -1,0 +1,49 @@
+# --- Private design source (mocks, theme, logo, motion, copy) ---
+design-private/
+
+# --- Secrets ---
+.env
+.env.*
+!.env.example
+
+# --- Node / web / API ---
+node_modules/
+.pnpm-store/
+.next/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+npm-debug.log*
+pnpm-debug.log*
+
+# --- Expo / mobile ---
+.expo/
+apps/mobile/android/
+apps/mobile/ios/
+
+# --- Go agent ---
+agent/bin/
+agent/dist/
+*.exe
+*.test
+*.out
+
+# --- Editors and OS ---
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Generated code ---
+apps/api/src/generated/
+
+# --- Local assistant files (never committed) ---
+.claude/
+CLAUDE.md
+AGENTS.md
+
+# --- Next.js generated ---
+next-env.d.ts

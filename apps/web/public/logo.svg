@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="560" viewBox="0 0 64 70" role="img" aria-label="SiteSentry">
+  <title>SiteSentry: Pulse S app icon (3D)</title>
+  <defs>
+    <linearGradient id="psFace" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#63CFA0"/>
+      <stop offset=".45" stop-color="#1F6B50"/>
+      <stop offset="1" stop-color="#0C2A21"/>
+    </linearGradient>
+    <radialGradient id="psSheen" cx=".28" cy=".12" r=".8">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity=".38"/>
+      <stop offset=".55" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="psRim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity=".6"/>
+      <stop offset=".45" stop-color="#FFFFFF" stop-opacity=".08"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="psGlyph" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#CFEBDD"/>
+    </linearGradient>
+    <filter id="psBlur" x="-50%" y="-200%" width="200%" height="500%"><feGaussianBlur stdDeviation="2.2"/></filter>
+    <filter id="psSoft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation=".9"/></filter>
+  </defs>
+  <!-- floor shadow -->
+  <ellipse cx="32" cy="65" rx="21" ry="3.2" fill="#0B241C" opacity=".32" filter="url(#psBlur)"/>
+  <!-- base edge (thickness) -->
+  <rect x="4" y="7.5" width="56" height="56" rx="15" fill="#081C16"/>
+  <!-- face, sheen, rim light -->
+  <rect x="4" y="4" width="56" height="56" rx="15" fill="url(#psFace)"/>
+  <rect x="4" y="4" width="56" height="56" rx="15" fill="url(#psSheen)"/>
+  <rect x="4.75" y="4.75" width="54.5" height="54.5" rx="14.25" fill="none" stroke="url(#psRim)" stroke-width="1.5"/>
+  <!-- S: point-symmetric around (32,32), heartbeat in the spine -->
+  <path d="M45.8 18.2 H25.1 A6.9 6.9 0 0 0 25.1 32 H28.2 L30.4 28 L33.6 36 L35.8 32 H38.9 A6.9 6.9 0 0 1 38.9 45.8 H18.2" transform="translate(0 1.8)" fill="none" stroke="#04130D" stroke-opacity=".55" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round" filter="url(#psSoft)"/>
+  <path d="M45.8 18.2 H25.1 A6.9 6.9 0 0 0 25.1 32 H28.2 L30.4 28 L33.6 36 L35.8 32 H38.9 A6.9 6.9 0 0 1 38.9 45.8 H18.2" fill="none" stroke="url(#psGlyph)" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

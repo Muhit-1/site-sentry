@@ -1,0 +1,28 @@
+{
+  "name": "sitesentry",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Website and server monitoring with alerts, a status page, a server agent, a mobile app and AI incident summaries.",
+  "license": "UNLICENSED",
+  "packageManager": "pnpm@12.30.1",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "infra:up": "docker compose --env-file .env -f infra/docker-compose.yml up -d --wait",
+    "infra:down": "docker compose --env-file .env -f infra/docker-compose.yml down",
+    "infra:reset": "docker compose --env-file .env -f infra/docker-compose.yml down -v",
+    "infra:logs": "docker compose --env-file .env -f infra/docker-compose.yml logs -f",
+    "dev": "pnpm infra:up && pnpm --filter @sitesentry/shared build && pnpm --filter @sitesentry/api db:generate && pnpm --filter @sitesentry/api db:deploy && pnpm --parallel --filter @sitesentry/shared --filter @sitesentry/api --filter @sitesentry/web dev",
+    "build": "pnpm --filter @sitesentry/shared build && pnpm --filter @sitesentry/api db:generate && pnpm -r --workspace-concurrency=1 build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "lint": "oxlint apps packages",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "oxlint": "1.99.0",
+    "prettier": "3.10.3"
+  }
+}

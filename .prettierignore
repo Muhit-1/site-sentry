@@ -1,0 +1,9 @@
+node_modules
+.next
+dist
+coverage
+pnpm-lock.yaml
+design-private
+SiteSentry-Project-Plan.md
+apps/api/prisma/migrations
+apps/api/src/generated

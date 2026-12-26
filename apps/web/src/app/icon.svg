@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="4 4 56 56">
+  <title>SiteSentry favicon (simplified: no heartbeat, thicker S)</title>
+  <defs>
+    <linearGradient id="f" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#63CFA0"/>
+      <stop offset=".45" stop-color="#1F6B50"/>
+      <stop offset="1" stop-color="#0C2A21"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="15" fill="url(#f)"/>
+  <path d="M45.8 18.2 H25.1 A6.9 6.9 0 0 0 25.1 32 H38.9 A6.9 6.9 0 0 1 38.9 45.8 H18.2" fill="none" stroke="#FFFFFF" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

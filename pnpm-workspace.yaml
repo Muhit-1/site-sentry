@@ -1,0 +1,13 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# Packages that may run install scripts (pnpm blocks all others).
+allowBuilds:
+  "@prisma/engines": true
+  prisma: true
+
+minimumReleaseAgeExclude:
+  - "@fontsource-variable/familjen-grotesk@6.0.0"
+  - "@fontsource-variable/martian-mono@6.0.0"
+  - "@fontsource-variable/onest@6.0.0"
