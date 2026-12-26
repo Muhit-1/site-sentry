@@ -19,8 +19,8 @@ const FILTERS: { id: IncidentFilter; label: string }[] = [
 export default function IncidentsPage() {
   const [filter, setFilter] = useState<IncidentFilter>('open');
   const now = useNow();
-  const { data, error, loading, refresh } = useQuery<IncidentListItem[]>(`/incidents?status=${filter}`, 15_000);
-  const openNow = useQuery<IncidentListItem[]>('/incidents?status=open&limit=200', 15_000).data?.length;
+  const { data, error, loading, refresh } = useQuery<IncidentListItem[]>(`/incidents?status=${filter}`, 30_000, ['incident.changed']);
+  const openNow = useQuery<IncidentListItem[]>('/incidents?status=open&limit=200', 30_000, ['incident.changed']).data?.length;
 
   return (
     <div className="anim-up">

@@ -16,7 +16,7 @@ const GRID = 'md:grid md:grid-cols-[minmax(0,2.2fr)_minmax(0,1.4fr)_88px_84px_11
 export default function DashboardPage() {
   const { workspace } = useAuth();
   const canManage = useCan('admin');
-  const { data, error, loading, refresh } = useQuery<MonitorListItem[]>('/monitors', 20_000);
+  const { data, error, loading, refresh } = useQuery<MonitorListItem[]>('/monitors', 60_000, ['monitor.checked', 'monitor.changed', 'incident.changed']);
   const now = useNow();
 
   return (

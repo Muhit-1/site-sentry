@@ -32,10 +32,10 @@ export default function MonitorDetailPage() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [actionError, setActionError] = useState('');
 
-  const monitor = useQuery<MonitorListItem>(`/monitors/${id}`, 15_000);
-  const results = useQuery<ResultPoint[]>(`/monitors/${id}/results?range=${range}`, 30_000);
-  const checks = useQuery<CheckRow[]>(`/monitors/${id}/checks?limit=15`, 15_000);
-  const openIncident = useQuery<IncidentListItem[]>(`/incidents?monitorId=${id}&status=open&limit=1`, 15_000).data?.[0];
+  const monitor = useQuery<MonitorListItem>(`/monitors/${id}`, 30_000, ['monitor.checked', 'monitor.changed', 'incident.changed']);
+  const results = useQuery<ResultPoint[]>(`/monitors/${id}/results?range=${range}`, 60_000, ['monitor.checked']);
+  const checks = useQuery<CheckRow[]>(`/monitors/${id}/checks?limit=15`, 30_000, ['monitor.checked']);
+  const openIncident = useQuery<IncidentListItem[]>(`/incidents?monitorId=${id}&status=open&limit=1`, 30_000, ['incident.changed']).data?.[0];
 
   const m = monitor.data;
 

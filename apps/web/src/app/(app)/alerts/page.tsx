@@ -22,7 +22,7 @@ const messageOf = (err: unknown): string =>
 export default function AlertsPage() {
   const canManage = useCan('admin');
   const channels = useQuery<AlertChannelView[]>('/alerts/channels', 20_000);
-  const deliveries = useQuery<AlertDeliveryView[]>('/alerts/deliveries?limit=15', 15_000);
+  const deliveries = useQuery<AlertDeliveryView[]>('/alerts/deliveries?limit=15', 15_000, ['incident.changed']);
   const members = useQuery<MemberView[]>('/workspace/members');
   const now = useNow();
 

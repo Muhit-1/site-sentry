@@ -1,7 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { LiveEventType } from '@sitesentry/shared';
 import { ApiError, api } from './api';
+import { useLiveEvents } from './live';
 
 export interface Query<T> {
   data: T | null;
@@ -18,7 +20,7 @@ export interface Query<T> {
  * reload keeps the old data on screen and shows a message, so a short network blip never blanks
  * the page. Pass `null` to wait (for example until an id is known).
  */
-export function useQuery<T>(path: string | null, everyMs = 0): Query<T> {
+export function useQuery<T>(path: string | null, everyMs = 0, live?: readonly LiveEventType[]): Query<T> {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(path !== null);
@@ -57,6 +59,9 @@ export function useQuery<T>(path: string | null, everyMs = 0): Query<T> {
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [path, everyMs, load]);
+
+  // Reload as soon as the server says something relevant changed.
+  useLiveEvents(path === null ? undefined : live, () => void load());
 
   return { data, error, loading, refresh: load };
 }

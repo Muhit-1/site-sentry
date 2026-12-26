@@ -17,7 +17,7 @@ export default function IncidentPage() {
   const { id } = useParams<{ id: string }>();
   const canRespond = useCan('member');
   const now = useNow();
-  const incident = useQuery<IncidentDetail>(`/incidents/${id}`, 10_000);
+  const incident = useQuery<IncidentDetail>(`/incidents/${id}`, 30_000, ['incident.changed', 'monitor.changed']);
 
   const [acking, setAcking] = useState(false);
   const [ackError, setAckError] = useState('');
