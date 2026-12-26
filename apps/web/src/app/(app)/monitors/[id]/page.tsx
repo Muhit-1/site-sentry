@@ -1,12 +1,12 @@
 'use client';
 
-import { INTERVALS_SEC, type CheckRow, type MonitorListItem, type ResultPoint, type ResultRange } from '@sitesentry/shared';
+import { INTERVALS_SEC, type CheckRow, type IncidentListItem, type MonitorListItem, type ResultPoint, type ResultRange } from '@sitesentry/shared';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { ResponseChart } from '@/components/response-chart';
-import { StatusBadge } from '@/components/status-badge';
+import { StatusBadge, StatusMark } from '@/components/status-badge';
 import { Alert, Button, Spinner } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { useCan } from '@/lib/auth';
@@ -35,6 +35,7 @@ export default function MonitorDetailPage() {
   const monitor = useQuery<MonitorListItem>(`/monitors/${id}`, 15_000);
   const results = useQuery<ResultPoint[]>(`/monitors/${id}/results?range=${range}`, 30_000);
   const checks = useQuery<CheckRow[]>(`/monitors/${id}/checks?limit=15`, 15_000);
+  const openIncident = useQuery<IncidentListItem[]>(`/incidents?monitorId=${id}&status=open&limit=1`, 15_000).data?.[0];
 
   const m = monitor.data;
 
@@ -134,6 +135,19 @@ export default function MonitorDetailPage() {
           </div>
         ) : null}
       </div>
+
+      {openIncident ? (
+        <Link
+          href={`/incidents/${openIncident.id}`}
+          className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-card border border-down/40 bg-down/5 px-6 py-4 text-ink no-underline transition-colors hover:bg-down/10"
+        >
+          <span className="flex items-center gap-3 font-semibold">
+            <StatusMark shape="square" color="#b23a1f" size={14} />
+            There is an open incident for this monitor
+          </span>
+          <span className="text-[15px] font-semibold underline underline-offset-4">View incident</span>
+        </Link>
+      ) : null}
 
       {actionError ? (
         <div className="mt-6">
@@ -246,7 +260,7 @@ export default function MonitorDetailPage() {
         onCancel={() => setConfirmDelete(false)}
       >
         <p className="m-0">
-          <span className="font-semibold text-ink">{m.name}</span> and its check history will be deleted. This cannot be undone.
+          <span className="font-semibold text-ink">{m.name}</span> will be deleted, along with its check history and its incidents. This cannot be undone.
         </p>
       </ConfirmDialog>
     </div>

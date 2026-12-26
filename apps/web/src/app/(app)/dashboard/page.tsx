@@ -116,11 +116,18 @@ function Summary({ monitors }: { monitors: MonitorListItem[] }) {
               : `All ${running} monitors are up`
             : `${attention.length} of ${running} monitor${running === 1 ? '' : 's'} need${attention.length === 1 ? 's' : ''} attention`}
       </p>
-      <dl className="m-0 flex flex-wrap gap-x-6 gap-y-1 font-mono text-xs text-label">
-        <Count label="up" value={monitors.filter((m) => m.state === 'UP' && !m.slow).length} />
-        <Count label="down" value={down} />
-        <Count label="paused" value={paused} />
-      </dl>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+        <dl className="m-0 flex flex-wrap gap-x-6 gap-y-1 font-mono text-xs text-label">
+          <Count label="up" value={monitors.filter((m) => m.state === 'UP' && !m.slow).length} />
+          <Count label="down" value={down} />
+          <Count label="paused" value={paused} />
+        </dl>
+        {down > 0 ? (
+          <Link href="/incidents" className="link-u text-[15px] font-semibold">
+            See incidents
+          </Link>
+        ) : null}
+      </div>
     </div>
   );
 }

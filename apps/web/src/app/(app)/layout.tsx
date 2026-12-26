@@ -3,12 +3,59 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
+import type { IncidentListItem } from '@sitesentry/shared';
 import { Wordmark } from '@/components/logo';
 import { Spinner } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
+import { useQuery } from '@/lib/use-query';
 
 /** Pages that exist. Each page adds itself here when it is built. */
-const NAV = [{ href: '/dashboard', label: 'Dashboard' }];
+const NAV = [
+  { href: '/dashboard', label: 'Dashboard' },
+  { href: '/incidents', label: 'Incidents' },
+];
+
+/** How many incidents are open right now, for the badge on the Incidents link. */
+function useOpenIncidentCount(): number {
+  const { data } = useQuery<IncidentListItem[]>('/incidents?status=open&limit=200', 30_000);
+  return data?.length ?? 0;
+}
+
+/** Only mounted once signed in, so it never asks for incidents before there is a workspace. */
+function MainNav({ pathname }: { pathname: string }) {
+  const openIncidents = useOpenIncidentCount();
+  return (
+    <nav aria-label="Main" className="order-3 flex w-full gap-1 overflow-x-auto sm:order-none sm:w-auto">
+      {NAV.map((item) => {
+        const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+        const count = item.href === '/incidents' ? openIncidents : 0;
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            aria-current={active ? 'page' : undefined}
+            aria-label={count > 0 ? `${item.label}, ${count} open` : undefined}
+            className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-[15px] font-medium no-underline transition-colors ${
+              active ? 'bg-ink text-ground' : 'text-ink-soft hover:bg-sunk'
+            }`}
+          >
+            {item.label}
+            {count > 0 ? (
+              <span
+                aria-hidden="true"
+                className={`inline-flex min-w-5 items-center justify-center rounded-full px-1.5 font-mono text-[11px] font-semibold ${
+                  active ? 'bg-ground text-down' : 'bg-down text-white'
+                }`}
+              >
+                {count}
+              </span>
+            ) : null}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   const { status, session, workspace, logout } = useAuth();
@@ -43,23 +90,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             ) : null}
           </div>
 
-          <nav aria-label="Main" className="order-3 flex w-full gap-1 overflow-x-auto sm:order-none sm:w-auto">
-            {NAV.map((item) => {
-              const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  aria-current={active ? 'page' : undefined}
-                  className={`rounded-full px-4 py-2 text-[15px] font-medium no-underline transition-colors ${
-                    active ? 'bg-ink text-ground' : 'text-ink-soft hover:bg-sunk'
-                  }`}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
+          <MainNav pathname={pathname} />
 
           <div className="flex items-center gap-3 text-sm">
             <span className="hidden max-w-[14rem] truncate text-ink-soft md:inline">{session.user.email}</span>
