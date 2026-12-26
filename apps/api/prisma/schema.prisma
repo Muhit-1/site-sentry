@@ -55,6 +55,14 @@ enum DeliveryStatus {
   SKIPPED
 }
 
+enum NoticeKind {
+  INVESTIGATING
+  IDENTIFIED
+  MONITORING
+  RESOLVED
+  MAINTENANCE
+}
+
 enum IncidentEventType {
   OPENED
   RECOVERING
@@ -94,6 +102,7 @@ model Workspace {
   monitors      Monitor[]
   incidents     Incident[]
   alertChannels AlertChannel[]
+  statusPages   StatusPage[]
 
   @@map("workspaces")
 }
@@ -166,8 +175,9 @@ model Monitor {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  workspace Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  incidents Incident[]
+  workspace   Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  incidents   Incident[]
+  statusPages StatusPageMonitor[]
 
   @@index([workspaceId])
   @@map("monitors")
@@ -278,4 +288,55 @@ model AlertDelivery {
   @@index([incidentId])
   @@index([createdAt(sort: Desc)])
   @@map("alert_deliveries")
+}
+
+/// A public page that shows customers how a chosen set of monitors is doing. Visitors see the
+/// display names and states only, never addresses or error text.
+model StatusPage {
+  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  /// The address: /status/<slug>. Unique across all workspaces.
+  slug        String   @unique
+  title       String
+  description String?
+  published   Boolean  @default(false)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  workspace Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  monitors  StatusPageMonitor[]
+  notices   StatusNotice[]
+
+  @@index([workspaceId])
+  @@map("status_pages")
+}
+
+model StatusPageMonitor {
+  statusPageId String  @map("status_page_id") @db.Uuid
+  monitorId    String  @map("monitor_id") @db.Uuid
+  position     Int
+  /// The name visitors see. Null shows the monitor's own name.
+  displayName  String? @map("display_name")
+
+  statusPage StatusPage @relation(fields: [statusPageId], references: [id], onDelete: Cascade)
+  monitor    Monitor    @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+
+  @@id([statusPageId, monitorId])
+  @@index([monitorId])
+  @@map("status_page_monitors")
+}
+
+/// An update written by a person and shown on the public page, like "We found the cause".
+model StatusNotice {
+  id           String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  statusPageId String     @map("status_page_id") @db.Uuid
+  kind         NoticeKind
+  title        String
+  body         String
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  statusPage StatusPage @relation(fields: [statusPageId], references: [id], onDelete: Cascade)
+
+  @@index([statusPageId, createdAt(sort: Desc)])
+  @@map("status_notices")
 }

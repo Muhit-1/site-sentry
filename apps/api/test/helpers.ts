@@ -133,6 +133,7 @@ export function as(app: INestApplication, user: { token: string }, workspaceId: 
     get: (path: string) => request(server).get(`/api/v1${path}`).set(headers),
     post: (path: string, body?: object) => request(server).post(`/api/v1${path}`).set(headers).send(body),
     patch: (path: string, body?: object) => request(server).patch(`/api/v1${path}`).set(headers).send(body),
+    put: (path: string, body?: object) => request(server).put(`/api/v1${path}`).set(headers).send(body),
     delete: (path: string) => request(server).delete(`/api/v1${path}`).set(headers),
   };
 }

@@ -12,6 +12,7 @@ import { MonitorsModule } from './monitors/monitors.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { WorkspaceModule } from './workspace/workspace.module.js';
 import { RedisModule } from './redis/redis.module.js';
+import { StatusPagesModule } from './status-pages/status-pages.module.js';
 
 @Module({
   imports: [
@@ -40,6 +41,7 @@ import { RedisModule } from './redis/redis.module.js';
     MonitorsModule,
     IncidentsModule,
     AlertsModule,
+    StatusPagesModule,
   ],
   controllers: [HealthController],
 })
