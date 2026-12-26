@@ -2,24 +2,27 @@
 
 import { registerSchema } from '@sitesentry/shared';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useState, type FormEvent } from 'react';
 import { Alert, Button, TextField } from '@/components/ui';
 import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { safeNext } from '@/lib/safe-next';
 
-export default function SignupPage() {
+function SignupForm() {
   const router = useRouter();
+  const params = useSearchParams();
+  const next = safeNext(params.get('next'));
   const { status, register } = useAuth();
 
-  const [form, setForm] = useState({ name: '', workspaceName: '', email: '', password: '' });
+  const [form, setForm] = useState({ name: '', workspaceName: '', email: params.get('email') ?? '', password: '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (status === 'authenticated') router.replace('/dashboard');
-  }, [status, router]);
+    if (status === 'authenticated') router.replace(next);
+  }, [status, next, router]);
 
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) =>
     setForm((f) => ({ ...f, [key]: e.target.value }));
@@ -41,7 +44,7 @@ export default function SignupPage() {
     setErrors({});
     try {
       await register(parsed.data);
-      router.replace('/dashboard');
+      router.replace(next);
     } catch (err) {
       if (err instanceof ApiError) {
         setErrors(err.fields ?? {});
@@ -110,5 +113,13 @@ export default function SignupPage() {
         </Link>
       </p>
     </div>
+  );
+}
+
+export default function SignupPage() {
+  return (
+    <Suspense>
+      <SignupForm />
+    </Suspense>
   );
 }

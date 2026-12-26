@@ -60,7 +60,7 @@ function MainNav({ pathname }: { pathname: string }) {
 }
 
 export default function AppLayout({ children }: { children: ReactNode }) {
-  const { status, session, workspace, logout } = useAuth();
+  const { status, session, workspace, switchWorkspace, logout } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -82,7 +82,23 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-6 py-3">
           <div className="flex items-center gap-4">
             <Wordmark href="/dashboard" size={28} />
-            {workspace ? (
+            {workspace && session.workspaces.length > 1 ? (
+              <label className="hidden items-center gap-2 rounded-full border border-line bg-surface py-1 pr-1 pl-3 text-sm sm:inline-flex">
+                <span className="sr-only">Workspace</span>
+                <select
+                  value={workspace.id}
+                  onChange={(e) => switchWorkspace(e.target.value)}
+                  className="max-w-[12rem] cursor-pointer truncate bg-transparent pr-1 outline-none"
+                >
+                  {session.workspaces.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.name}
+                      {w.isDemo ? ' (read only)' : ''}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : workspace ? (
               <span className="hidden items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-sm sm:inline-flex">
                 {workspace.name}
                 {workspace.isDemo ? (
@@ -96,6 +112,15 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 
           <div className="flex items-center gap-3 text-sm">
             <span className="hidden max-w-[14rem] truncate text-ink-soft xl:inline">{session.user.email}</span>
+            <Link
+              href="/settings"
+              aria-current={pathname.startsWith('/settings') ? 'page' : undefined}
+              className={`inline-flex min-h-11 items-center rounded-full px-3.5 font-medium no-underline ${
+                pathname.startsWith('/settings') ? 'bg-ink text-ground' : 'text-ink-soft hover:bg-sunk'
+              }`}
+            >
+              Settings
+            </Link>
             <button
               type="button"
               onClick={() => void logout().then(() => router.replace('/login'))}

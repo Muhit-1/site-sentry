@@ -10,8 +10,10 @@ type Status = 'loading' | 'authenticated' | 'anonymous';
 interface AuthState {
   status: Status;
   session: Session | null;
-  /** The workspace the user is looking at (their first one for now). */
+  /** The workspace the user is looking at: the one they last picked, or their first. */
   workspace: WorkspaceSummary | null;
+  /** Switch to another workspace the user belongs to. Reloads the app on the dashboard. */
+  switchWorkspace(id: string): void;
   login(input: LoginInput): Promise<void>;
   register(input: RegisterInput): Promise<void>;
   logout(): Promise<void>;
@@ -20,6 +22,18 @@ interface AuthState {
 }
 
 const Context = createContext<AuthState | null>(null);
+const PICKED = 'ss_workspace';
+
+function picked(session: Session | null): WorkspaceSummary | null {
+  if (!session) return null;
+  let saved: string | null = null;
+  try {
+    saved = localStorage.getItem(PICKED);
+  } catch {
+    // Storage blocked: use the first workspace.
+  }
+  return session.workspaces.find((w) => w.id === saved) ?? session.workspaces[0] ?? null;
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setLocal] = useState<Session | null>(null);
@@ -27,7 +41,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const off = onSessionChange((s) => {
-      setActiveWorkspace(s?.workspaces[0]?.id ?? null);
+      setActiveWorkspace(picked(s)?.id ?? null);
       setLocal(s);
       setStatus(s ? 'authenticated' : 'anonymous');
     });
@@ -57,9 +71,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(await api<Session>('/auth/me'));
   }, []);
 
+  const switchWorkspace = useCallback((id: string) => {
+    try {
+      localStorage.setItem(PICKED, id);
+    } catch {
+      // Storage blocked: the switch lasts until the page reloads.
+    }
+    setActiveWorkspace(id);
+    window.location.assign('/dashboard');
+  }, []);
+
   const value = useMemo<AuthState>(
-    () => ({ status, session, workspace: session?.workspaces[0] ?? null, login, register, logout, reload }),
-    [status, session, login, register, logout, reload],
+    () => ({ status, session, workspace: picked(session), switchWorkspace, login, register, logout, reload }),
+    [status, session, switchWorkspace, login, register, logout, reload],
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

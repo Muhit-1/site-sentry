@@ -13,7 +13,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { StatusBadge } from '@/components/status-badge';
-import { Alert, Button, TextField } from '@/components/ui';
+import { Alert, Button, TextField, buttonClass } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { useCan } from '@/lib/auth';
 import { formatWhen } from '@/lib/incident-ui';
@@ -416,10 +416,8 @@ export default function StatusPageEditor() {
         </div>
         <div className="flex flex-wrap gap-2">
           {current.published ? (
-            <a href={`/status/${current.slug}`} target="_blank" rel="noreferrer" className="no-underline">
-              <Button type="button" variant="outline">
-                Open public page ↗
-              </Button>
+            <a href={`/status/${current.slug}`} target="_blank" rel="noreferrer" className={buttonClass('outline')}>
+              Open public page ↗
             </a>
           ) : null}
           {canManage ? (

@@ -7,11 +7,8 @@ import { Suspense, useEffect, useState, type FormEvent } from 'react';
 import { Alert, Button, TextField } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { safeNext } from '@/lib/safe-next';
 
-/** Only allow redirects to pages inside this app. */
-function safeNext(value: string | null): string {
-  return value && value.startsWith('/') && !value.startsWith('//') ? value : '/dashboard';
-}
 
 function LoginForm() {
   const router = useRouter();

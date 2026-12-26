@@ -11,6 +11,11 @@ const VARIANTS: Record<Variant, string> = {
   ghost: 'text-ink hover:bg-sunk',
 };
 
+/** Button looks for a link, so a link can look like a button without nesting one inside the other. */
+export function buttonClass(variant: Variant = 'primary', className = ''): string {
+  return `btn-lift inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-6 py-3 text-[15px] font-semibold no-underline transition-colors ${VARIANTS[variant]} ${className}`;
+}
+
 export function Button({
   variant = 'primary',
   loading = false,
