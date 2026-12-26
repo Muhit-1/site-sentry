@@ -1,6 +1,7 @@
+import { formatDuration } from '@sitesentry/shared';
 import type { Mail } from './mail.service.js';
 
-const escape = (s: string): string =>
+export const escape = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /** Shared wrapper: plain, readable in any mail client, no remote images. */
@@ -27,6 +28,76 @@ export function verificationEmail(to: string, name: string | null, url: string):
     html: layout(
       'Confirm your email address',
       `<p>${escape(hello)}</p><p>Confirm your email address to finish setting up SiteSentry.</p>${button(url, 'Confirm email')}<p style="font-size:14px">This link works for 24 hours. If you did not create an account, ignore this email.</p>`,
+    ),
+  };
+}
+
+/** "2026-12-26 08:25 UTC": a time that means the same thing to everyone who gets the email. */
+const when = (d: Date): string => `${d.toISOString().replace('T', ' ').slice(0, 16)} UTC`;
+
+export interface AlertEmailData {
+  monitorName: string;
+  monitorUrl: string;
+  incidentUrl: string;
+  openedAt: Date;
+}
+
+/** Subjects are one line. A name with a line break in it must never be able to add mail headers. */
+const oneLine = (s: string): string => s.replace(/[\r\n\u2028\u2029]+/g, ' ').trim();
+
+const hello = (name: string | null): string => (name ? `Hi ${name},` : 'Hi,');
+
+const FOOTER_TEXT = 'You get one email when a site goes down and one when it is back. Turn this off on the Alerts page.';
+const FOOTER_HTML = `<p style="font-size:14px;color:#3f5a50">${escape(FOOTER_TEXT)}</p>`;
+
+function facts(rows: [string, string][]): string {
+  const cells = rows
+    .map(([k, v]) => `<tr><td style="padding:4px 16px 4px 0;color:#3f5a50;vertical-align:top;white-space:nowrap">${escape(k)}</td><td style="padding:4px 0">${escape(v)}</td></tr>`)
+    .join('');
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:16px 0">${cells}</table>`;
+}
+
+export function incidentOpenedEmail(to: string, name: string | null, d: AlertEmailData & { cause: string }): Mail {
+  return {
+    to,
+    subject: `${oneLine(d.monitorName)} is down`,
+    text: `${hello(name)}\n\n${d.monitorName} is failing its checks.\n\nAddress: ${d.monitorUrl}\nWhy: ${d.cause}\nSince: ${when(d.openedAt)}\n\nSee what is happening: ${d.incidentUrl}\n\n${FOOTER_TEXT}`,
+    html: layout(
+      `${d.monitorName} is down`,
+      `<p>${escape(hello(name))}</p><p>${escape(d.monitorName)} is failing its checks.</p>${facts([
+        ['Address', d.monitorUrl],
+        ['Why', d.cause],
+        ['Since', when(d.openedAt)],
+      ])}${button(d.incidentUrl, 'See the incident')}${FOOTER_HTML}`,
+    ),
+  };
+}
+
+export function incidentResolvedEmail(to: string, name: string | null, d: AlertEmailData & { resolvedAt: Date }): Mail {
+  const lasted = formatDuration(d.resolvedAt.getTime() - d.openedAt.getTime());
+  return {
+    to,
+    subject: `${oneLine(d.monitorName)} is back up`,
+    text: `${hello(name)}\n\n${d.monitorName} is back up after ${lasted}.\n\nAddress: ${d.monitorUrl}\nDown since: ${when(d.openedAt)}\nBack up: ${when(d.resolvedAt)}\n\nThe full timeline: ${d.incidentUrl}\n\n${FOOTER_TEXT}`,
+    html: layout(
+      `${d.monitorName} is back up`,
+      `<p>${escape(hello(name))}</p><p>${escape(d.monitorName)} is back up after ${escape(lasted)}.</p>${facts([
+        ['Address', d.monitorUrl],
+        ['Down since', when(d.openedAt)],
+        ['Back up', when(d.resolvedAt)],
+      ])}${button(d.incidentUrl, 'See the timeline')}${FOOTER_HTML}`,
+    ),
+  };
+}
+
+export function testAlertEmail(to: string, name: string | null, channelName: string, alertsUrl: string): Mail {
+  return {
+    to,
+    subject: 'Test alert from SiteSentry',
+    text: `${hello(name)}\n\nThis is a test. The alert channel "${channelName}" works, and real alerts will reach you at this address.\n\nManage your alerts: ${alertsUrl}`,
+    html: layout(
+      'Test alert',
+      `<p>${escape(hello(name))}</p><p>This is a test. The alert channel <strong>${escape(channelName)}</strong> works, and real alerts will reach you at this address.</p>${button(alertsUrl, 'Manage alerts')}`,
     ),
   };
 }

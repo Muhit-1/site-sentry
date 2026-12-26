@@ -39,6 +39,22 @@ enum IncidentStatus {
   RESOLVED
 }
 
+enum AlertChannelType {
+  EMAIL
+}
+
+enum AlertKind {
+  INCIDENT_OPENED
+  INCIDENT_RESOLVED
+}
+
+enum DeliveryStatus {
+  PENDING
+  SENT
+  FAILED
+  SKIPPED
+}
+
 enum IncidentEventType {
   OPENED
   RECOVERING
@@ -61,6 +77,7 @@ model User {
   emailTokens           EmailVerificationToken[]
   acknowledgedIncidents Incident[]
   incidentEvents        IncidentEvent[]
+  alertChannels         AlertChannel[]
 
   @@map("users")
 }
@@ -73,9 +90,10 @@ model Workspace {
   expiresAt DateTime? @map("expires_at") @db.Timestamptz(3)
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  memberships Membership[]
-  monitors    Monitor[]
-  incidents   Incident[]
+  memberships   Membership[]
+  monitors      Monitor[]
+  incidents     Incident[]
+  alertChannels AlertChannel[]
 
   @@map("workspaces")
 }
@@ -196,6 +214,7 @@ model Incident {
   monitor        Monitor         @relation(fields: [monitorId], references: [id], onDelete: Cascade)
   acknowledgedBy User?           @relation(fields: [acknowledgedById], references: [id], onDelete: SetNull)
   events         IncidentEvent[]
+  deliveries     AlertDelivery[]
 
   @@index([workspaceId, status, openedAt(sort: Desc)])
   @@index([monitorId, openedAt(sort: Desc)])
@@ -217,4 +236,46 @@ model IncidentEvent {
 
   @@index([incidentId, createdAt])
   @@map("incident_events")
+}
+
+/// Where alerts go. For an email channel that is one teammate of the workspace, never a free-form
+/// address, so SiteSentry cannot be used to send email to strangers.
+model AlertChannel {
+  id          String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  workspaceId String           @map("workspace_id") @db.Uuid
+  type        AlertChannelType @default(EMAIL)
+  name        String
+  enabled     Boolean          @default(true)
+  /// The teammate who receives an email channel.
+  userId      String?          @map("user_id") @db.Uuid
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  workspace  Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user       User?           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deliveries AlertDelivery[]
+
+  @@index([workspaceId])
+  @@map("alert_channels")
+}
+
+/// One alert to one channel about one incident. The unique key is what stops an alert from being sent
+/// twice, whether a job is retried, the server restarts or two events arrive together.
+model AlertDelivery {
+  id         String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  channelId  String         @map("channel_id") @db.Uuid
+  incidentId String         @map("incident_id") @db.Uuid
+  kind       AlertKind
+  status     DeliveryStatus @default(PENDING)
+  attempts   Int            @default(0)
+  lastError  String?        @map("last_error")
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  sentAt     DateTime?      @map("sent_at") @db.Timestamptz(3)
+
+  channel  AlertChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  incident Incident     @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+
+  @@unique([channelId, incidentId, kind])
+  @@index([incidentId])
+  @@index([createdAt(sort: Desc)])
+  @@map("alert_deliveries")
 }

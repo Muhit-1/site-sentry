@@ -1,27 +1,13 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
-import { Queue, Worker, type ConnectionOptions } from 'bullmq';
+import { Queue, Worker } from 'bullmq';
+import { bullConnection as connectionFrom, QUEUE_PREFIX as PREFIX } from '../common/bull-connection.js';
 import { ENV, type Env } from '../config/env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CheckRunner } from './check-runner.service.js';
 
 const QUEUE = 'checks';
-const PREFIX = 'ss';
 const WORKER_CONCURRENCY = 20;
-
-/** BullMQ wants its own connection settings (it needs blocking commands), so parse the URL. */
-function connectionFrom(redisUrl: string): ConnectionOptions {
-  const url = new URL(redisUrl);
-  return {
-    host: url.hostname,
-    port: Number(url.port || 6379),
-    username: url.username ? decodeURIComponent(url.username) : undefined,
-    password: url.password ? decodeURIComponent(url.password) : undefined,
-    db: url.pathname.length > 1 ? Number(url.pathname.slice(1)) : 0,
-    ...(url.protocol === 'rediss:' ? { tls: {} } : {}),
-    maxRetriesPerRequest: null,
-  };
-}
 
 /** Spreads monitors across their interval so a thousand checks do not all fire on the same second. */
 export function startOffsetMs(monitorId: string, everyMs: number): number {

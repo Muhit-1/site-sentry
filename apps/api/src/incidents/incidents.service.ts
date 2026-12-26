@@ -3,6 +3,16 @@ import { formatDuration, type IncidentDetail, type IncidentEventView, type Incid
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { MonitorEvents, type MonitorPausedChanged, type MonitorStateChanged } from '../monitors/monitor-events.js';
+import { IncidentEvents } from './incident-events.js';
+
+/** What is needed to close an incident and to tell others about it. */
+interface Unresolved {
+  id: string;
+  workspaceId: string;
+  monitorId: string;
+  openedAt: Date;
+  monitor: { name: string; url: string };
+}
 
 const incidentInclude = {
   monitor: { select: { name: true, url: true, state: true } },
@@ -49,6 +59,7 @@ export class IncidentsService implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly prisma: PrismaService,
     private readonly events: MonitorEvents,
+    private readonly announce: IncidentEvents,
   ) {}
 
   onModuleInit(): void {
@@ -92,26 +103,26 @@ export class IncidentsService implements OnModuleInit, OnModuleDestroy {
     if (e.to === 'RECOVERING') {
       await this.addEvent(open.id, 'RECOVERING', 'The first check passed again. One more passing check will close this incident.');
     } else if (e.to === 'UP') {
-      await this.resolve(open.id, open.openedAt, e.at, 'The site is back up.');
+      await this.resolve(open, e.at, 'The site is back up.', 'recovered');
     }
   }
 
   private async onPausedChanged(e: MonitorPausedChanged): Promise<void> {
     if (!e.paused) return;
     const open = await this.findUnresolved(e.monitorId);
-    if (open) await this.resolve(open.id, open.openedAt, new Date(), 'The monitor was paused, so this incident was closed.');
+    if (open) await this.resolve(open, new Date(), 'The monitor was paused, so this incident was closed.', 'paused');
   }
 
-  private findUnresolved(monitorId: string): Promise<{ id: string; openedAt: Date } | null> {
+  private findUnresolved(monitorId: string): Promise<Unresolved | null> {
     return this.prisma.incident.findFirst({
       where: { monitorId, status: { not: 'RESOLVED' } },
-      select: { id: true, openedAt: true },
+      select: { id: true, workspaceId: true, monitorId: true, openedAt: true, monitor: { select: { name: true, url: true } } },
     });
   }
 
   private async open(e: MonitorStateChanged, cause: string): Promise<void> {
     try {
-      await this.prisma.incident.create({
+      const incident = await this.prisma.incident.create({
         data: {
           workspaceId: e.workspaceId,
           monitorId: e.monitorId,
@@ -121,6 +132,16 @@ export class IncidentsService implements OnModuleInit, OnModuleDestroy {
         },
       });
       this.logger.log(`Incident opened for "${e.name}"`);
+      this.announce.emit({
+        kind: 'opened',
+        incidentId: incident.id,
+        workspaceId: e.workspaceId,
+        monitorId: e.monitorId,
+        monitorName: e.name,
+        monitorUrl: e.url,
+        cause,
+        openedAt: e.at,
+      });
     } catch (err) {
       // The unique index says this monitor already has an unresolved incident: someone else won the race.
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') return;
@@ -128,17 +149,33 @@ export class IncidentsService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private async resolve(incidentId: string, openedAt: Date, at: Date, lead: string): Promise<void> {
+  private async resolve(incident: Unresolved, at: Date, lead: string, reason: 'recovered' | 'paused'): Promise<void> {
     // The status and its timeline entry change together, so nobody ever sees "Resolved" without the
     // entry that explains it. The status in the filter makes closing safe to repeat: only one caller wins.
-    await this.prisma.$transaction(async (tx) => {
+    const won = await this.prisma.$transaction(async (tx) => {
       const closed = await tx.incident.updateMany({
-        where: { id: incidentId, status: { not: 'RESOLVED' } },
+        where: { id: incident.id, status: { not: 'RESOLVED' } },
         data: { status: 'RESOLVED', resolvedAt: at },
       });
-      if (closed.count === 0) return;
-      await this.addEvent(incidentId, 'RESOLVED', `${lead} It lasted ${formatDuration(at.getTime() - openedAt.getTime())}.`, null, at, tx);
+      if (closed.count === 0) return false;
+      const lasted = formatDuration(at.getTime() - incident.openedAt.getTime());
+      await this.addEvent(incident.id, 'RESOLVED', `${lead} It lasted ${lasted}.`, null, at, tx);
+      return true;
     });
+    // Announce only after the change is committed, and only from the caller that made it.
+    if (won) {
+      this.announce.emit({
+        kind: 'resolved',
+        incidentId: incident.id,
+        workspaceId: incident.workspaceId,
+        monitorId: incident.monitorId,
+        monitorName: incident.monitor.name,
+        monitorUrl: incident.monitor.url,
+        openedAt: incident.openedAt,
+        resolvedAt: at,
+        reason,
+      });
+    }
   }
 
   private async addEvent(

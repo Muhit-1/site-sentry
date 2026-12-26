@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { LoggerModule } from 'nestjs-pino';
+import { AlertsModule } from './alerts/alerts.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CommonModule } from './common/common.module.js';
 import { ConfigModule } from './config/config.module.js';
@@ -38,6 +39,7 @@ import { RedisModule } from './redis/redis.module.js';
     WorkspaceModule,
     MonitorsModule,
     IncidentsModule,
+    AlertsModule,
   ],
   controllers: [HealthController],
 })

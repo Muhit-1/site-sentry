@@ -57,18 +57,27 @@ export class AuthService {
     }
 
     const passwordHash = await this.passwords.hash(input.password);
-    const user = await this.prisma.user.create({
-      data: {
-        email: input.email,
-        name: input.name ?? null,
-        passwordHash,
-        memberships: {
-          create: {
-            role: 'owner',
-            workspace: { create: { name: input.workspaceName, slug: slugify(input.workspaceName) } },
+    // The account, its workspace and the first alert channel are created together or not at all.
+    const user = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.user.create({
+        data: {
+          email: input.email,
+          name: input.name ?? null,
+          passwordHash,
+          memberships: {
+            create: {
+              role: 'owner',
+              workspace: { create: { name: input.workspaceName, slug: slugify(input.workspaceName) } },
+            },
           },
         },
-      },
+        include: { memberships: { select: { workspaceId: true } } },
+      });
+      // Someone who signs up wants to hear when their site goes down, so alerts start out on.
+      await tx.alertChannel.create({
+        data: { workspaceId: created.memberships[0]!.workspaceId, userId: created.id, name: 'Email me' },
+      });
+      return created;
     });
 
     await this.sendVerification(user.id, user.email, user.name);

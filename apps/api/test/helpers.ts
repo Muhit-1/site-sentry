@@ -5,6 +5,7 @@ import { Test } from '@nestjs/testing';
 import type { Session } from '@sitesentry/shared';
 import type { Redis } from 'ioredis';
 import request from 'supertest';
+import { AlertsService } from '../src/alerts/alerts.service.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/bootstrap.js';
 import { MailService, type Mail } from '../src/mail/mail.service.js';
@@ -13,7 +14,10 @@ import { REDIS } from '../src/redis/redis.module.js';
 
 export class FakeMail {
   sent: Mail[] = [];
+  /** Set to make every send fail, like an SMTP server that is down. */
+  failing: Error | null = null;
   async send(mail: Mail): Promise<void> {
+    if (this.failing) throw this.failing;
     this.sent.push(mail);
   }
   last(): Mail {
@@ -75,13 +79,28 @@ export async function createTestApp(env: Record<string, string> = {}): Promise<T
     redis,
     mail,
     async reset() {
+      // Alerts are queued in the background after an incident opens. Let them finish writing first,
+      // or the wipe below can deadlock with them.
+      await app.get(AlertsService).settled();
       // Wipe every table except the migration history.
       const tables = await prisma.$queryRaw<{ tablename: string }[]>`
         SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
       const list = tables.map((t) => `"${t.tablename}"`).join(', ');
-      await prisma.$executeRawUnsafe(`TRUNCATE ${list} RESTART IDENTITY CASCADE`);
+      // A check from the previous test may still be writing its result. Postgres then picks one side
+      // of the lock cycle as the deadlock victim; if that is this wipe, it is safe to simply run it again.
+      for (let attempt = 1; ; attempt++) {
+        try {
+          await prisma.$executeRawUnsafe(`TRUNCATE ${list} RESTART IDENTITY CASCADE`);
+          break;
+        } catch (err) {
+          const deadlock = err instanceof Error && /40P01|deadlock detected/.test(err.message);
+          if (!deadlock || attempt >= 5) throw err;
+          await new Promise((r) => setTimeout(r, 100 * attempt));
+        }
+      }
       await redis.flushdb();
       mail.sent = [];
+      mail.failing = null;
     },
     async close() {
       await app.close();
