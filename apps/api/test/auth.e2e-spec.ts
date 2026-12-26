@@ -39,6 +39,10 @@ describe('auth (integration)', () => {
       expect(cookie).toContain('ss_refresh=');
       expect(cookie).toContain('HttpOnly');
       expect(cookie).toContain('SameSite=Lax');
+      // A readable flag (not HttpOnly, no secret) lets the web app skip pointless refresh calls.
+      const hint = (res.headers['set-cookie'] as unknown as string[]).find((c) => c.startsWith('ss_session='))!;
+      expect(hint).toContain('ss_session=1');
+      expect(hint).not.toContain('HttpOnly');
 
       expect(t.mail.last().to).toBe('ada@example.com');
       expect(t.mail.last().text).toMatch(/\/verify-email\?token=/);
@@ -184,7 +188,8 @@ describe('auth (integration)', () => {
     it('logout ends the session', async () => {
       const agent = request.agent(server());
       await agent.post('/api/v1/auth/register').send(signup()).expect(201);
-      await agent.post('/api/v1/auth/logout').expect(204);
+      const out = await agent.post('/api/v1/auth/logout').expect(204);
+      expect((out.headers['set-cookie'] as unknown as string[]).join(';')).toMatch(/ss_session=;/);
       await agent.post('/api/v1/auth/refresh').expect(401);
     });
   });

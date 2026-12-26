@@ -19,6 +19,10 @@ const listeners = new Set<(s: Session | null) => void>();
 
 export const getAccessToken = (): string | null => accessToken;
 
+/** True when the server left its "you have a session" flag, so a silent refresh can succeed. */
+export const hasSessionHint = (): boolean =>
+  typeof document !== 'undefined' && /(?:^|;\s*)ss_session=1(?:;|$)/.test(document.cookie);
+
 /** Called whenever the session changes without the user asking (a silent refresh, or being signed out). */
 export function onSessionChange(fn: (s: Session | null) => void): () => void {
   listeners.add(fn);

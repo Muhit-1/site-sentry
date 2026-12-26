@@ -2,7 +2,7 @@
 
 import type { LoginInput, RegisterInput, Session, WorkspaceSummary } from '@sitesentry/shared';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { api, onSessionChange, refreshSession, setSession } from './api';
+import { api, hasSessionHint, onSessionChange, refreshSession, setSession } from './api';
 
 type Status = 'loading' | 'authenticated' | 'anonymous';
 
@@ -29,7 +29,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLocal(s);
       setStatus(s ? 'authenticated' : 'anonymous');
     });
-    void refreshSession();
+    // Visitors without a session make no request at all, so the console stays clean.
+    if (hasSessionHint()) void refreshSession();
+    else setSession(null);
     return off;
   }, []);
 

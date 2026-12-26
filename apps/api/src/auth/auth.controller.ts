@@ -30,6 +30,12 @@ import { AuthService, type IssuedSession } from './auth.service.js';
 import { REFRESH_TTL_SEC, type AccessClaims } from './tokens.service.js';
 
 export const REFRESH_COOKIE = 'ss_refresh';
+/**
+ * A plain flag the web app can read (the refresh cookie is HttpOnly). It holds no secret: it only
+ * tells the page whether a silent refresh is worth trying, so visitors without a session make no
+ * failing request.
+ */
+export const SESSION_HINT_COOKIE = 'ss_session';
 const COOKIE_PATH = '/api/v1/auth';
 
 @Controller('auth')
@@ -122,12 +128,20 @@ export class AuthController {
       path: COOKIE_PATH,
       maxAge: REFRESH_TTL_SEC * 1000,
     });
+    res.cookie(SESSION_HINT_COOKIE, '1', {
+      httpOnly: false,
+      secure: this.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+      maxAge: REFRESH_TTL_SEC * 1000,
+    });
     res.setHeader('Cache-Control', 'no-store');
     return issued.session;
   }
 
   private clearCookie(res: Response): void {
     res.clearCookie(REFRESH_COOKIE, { path: COOKIE_PATH });
+    res.clearCookie(SESSION_HINT_COOKIE, { path: '/' });
   }
 
   private cookie(req: Request): string | undefined {
