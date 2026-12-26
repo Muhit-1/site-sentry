@@ -14,6 +14,7 @@ const NAV = [
   { href: '/dashboard', label: 'Dashboard' },
   { href: '/incidents', label: 'Incidents' },
   { href: '/alerts', label: 'Alerts' },
+  { href: '/status-pages', label: 'Status pages' },
 ];
 
 /** How many incidents are open right now, for the badge on the Incidents link. */
@@ -36,7 +37,7 @@ function MainNav({ pathname }: { pathname: string }) {
             href={item.href}
             aria-current={active ? 'page' : undefined}
             aria-label={count > 0 ? `${item.label}, ${count} open` : undefined}
-            className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-[15px] font-medium no-underline transition-colors ${
+            className={`inline-flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2 text-[15px] font-medium no-underline transition-colors ${
               active ? 'bg-ink text-ground' : 'text-ink-soft hover:bg-sunk'
             }`}
           >
@@ -78,7 +79,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col">
       <header className="border-b border-line bg-ground">
-        <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-x-8 gap-y-3 px-6 py-3">
+        <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-6 py-3">
           <div className="flex items-center gap-4">
             <Wordmark href="/dashboard" size={28} />
             {workspace ? (
@@ -94,7 +95,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           <MainNav pathname={pathname} />
 
           <div className="flex items-center gap-3 text-sm">
-            <span className="hidden max-w-[14rem] truncate text-ink-soft md:inline">{session.user.email}</span>
+            <span className="hidden max-w-[14rem] truncate text-ink-soft xl:inline">{session.user.email}</span>
             <button
               type="button"
               onClick={() => void logout().then(() => router.replace('/login'))}
