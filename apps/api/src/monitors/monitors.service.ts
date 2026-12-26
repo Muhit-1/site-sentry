@@ -14,6 +14,7 @@ import { isIP } from 'node:net';
 import { parseTarget, resolveTarget, TargetError, type TargetPolicy } from '../checks/ssrf.js';
 import { ENV, type Env } from '../config/env.js';
 import type { Monitor } from '../generated/prisma/client.js';
+import { LiveService } from '../live/live.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CheckRunner } from './check-runner.service.js';
 import { CheckScheduler } from './check-scheduler.service.js';
@@ -74,6 +75,7 @@ export class MonitorsService {
     private readonly scheduler: CheckScheduler,
     private readonly runner: CheckRunner,
     private readonly events: MonitorEvents,
+    private readonly live: LiveService,
     @Inject(TARGET_POLICY) private readonly policy: TargetPolicy,
     @Inject(ENV) private readonly env: Env,
   ) {}
@@ -101,6 +103,7 @@ export class MonitorsService {
 
     const monitor = await this.prisma.monitor.create({ data: { workspaceId, ...input } });
     await this.scheduler.schedule(monitor);
+    this.live.publish(workspaceId, { type: 'monitor.changed', monitorId: monitor.id });
     // Do not make the user wait a whole interval to see the first result.
     void this.runner.checkMonitor(monitor.id).catch(() => undefined);
     return (await this.withStats([monitor]))[0]!;
@@ -122,6 +125,7 @@ export class MonitorsService {
 
     const monitor = await this.prisma.monitor.update({ where: { id }, data: patch });
     if (!monitor.paused) await this.scheduler.schedule(monitor);
+    this.live.publish(workspaceId, { type: 'monitor.changed', monitorId: id });
     return (await this.withStats([monitor]))[0]!;
   }
 
@@ -133,6 +137,7 @@ export class MonitorsService {
       this.prisma.monitor.delete({ where: { id } }),
     ]);
     await this.scheduler.unschedule(id);
+    this.live.publish(workspaceId, { type: 'monitor.changed', monitorId: id });
   }
 
   async setPaused(workspaceId: string, id: string, paused: boolean): Promise<MonitorListItem> {
@@ -150,6 +155,7 @@ export class MonitorsService {
       void this.runner.checkMonitor(id).catch(() => undefined);
     }
     this.events.emitPausedChanged({ monitorId: id, workspaceId, paused });
+    this.live.publish(workspaceId, { type: 'monitor.changed', monitorId: id });
     return (await this.withStats([monitor]))[0]!;
   }
 

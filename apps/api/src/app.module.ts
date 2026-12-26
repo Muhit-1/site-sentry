@@ -6,6 +6,7 @@ import { CommonModule } from './common/common.module.js';
 import { ConfigModule } from './config/config.module.js';
 import { ENV, type Env } from './config/env.js';
 import { HealthController } from './health/health.controller.js';
+import { LiveModule } from './live/live.module.js';
 import { MailModule } from './mail/mail.module.js';
 import { IncidentsModule } from './incidents/incidents.module.js';
 import { MonitorsModule } from './monitors/monitors.module.js';
@@ -35,6 +36,7 @@ import { StatusPagesModule } from './status-pages/status-pages.module.js';
     PrismaModule,
     RedisModule,
     CommonModule,
+    LiveModule,
     MailModule,
     AuthModule,
     WorkspaceModule,

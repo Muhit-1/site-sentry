@@ -1,6 +1,7 @@
 import { ConflictException, Injectable, Logger, NotFoundException, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { formatDuration, type IncidentDetail, type IncidentEventView, type IncidentListItem, type IncidentListQuery } from '@sitesentry/shared';
 import { Prisma } from '../generated/prisma/client.js';
+import { LiveService } from '../live/live.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { MonitorEvents, type MonitorPausedChanged, type MonitorStateChanged } from '../monitors/monitor-events.js';
 import { IncidentEvents } from './incident-events.js';
@@ -60,6 +61,7 @@ export class IncidentsService implements OnModuleInit, OnModuleDestroy {
     private readonly prisma: PrismaService,
     private readonly events: MonitorEvents,
     private readonly announce: IncidentEvents,
+    private readonly live: LiveService,
   ) {}
 
   onModuleInit(): void {
@@ -132,6 +134,7 @@ export class IncidentsService implements OnModuleInit, OnModuleDestroy {
         },
       });
       this.logger.log(`Incident opened for "${e.name}"`);
+      this.live.publish(e.workspaceId, { type: 'incident.changed', incidentId: incident.id, monitorId: e.monitorId });
       this.announce.emit({
         kind: 'opened',
         incidentId: incident.id,
@@ -164,6 +167,7 @@ export class IncidentsService implements OnModuleInit, OnModuleDestroy {
     });
     // Announce only after the change is committed, and only from the caller that made it.
     if (won) {
+      this.live.publish(incident.workspaceId, { type: 'incident.changed', incidentId: incident.id, monitorId: incident.monitorId });
       this.announce.emit({
         kind: 'resolved',
         incidentId: incident.id,
@@ -234,11 +238,14 @@ export class IncidentsService implements OnModuleInit, OnModuleDestroy {
       });
       if (won.count === 1) await this.addEvent(id, 'ACKNOWLEDGED', null, userId, undefined, tx);
     });
+    this.live.publish(workspaceId, { type: 'incident.changed', incidentId: id, monitorId: current.monitorId });
     return this.get(workspaceId, id);
   }
 
   async comment(workspaceId: string, id: string, userId: string, body: string): Promise<IncidentEventView> {
-    await this.get(workspaceId, id); // 404 for an incident in another workspace
-    return toEventView(await this.addEvent(id, 'COMMENT', body, userId));
+    const incident = await this.get(workspaceId, id); // 404 for an incident in another workspace
+    const view = toEventView(await this.addEvent(id, 'COMMENT', body, userId));
+    this.live.publish(workspaceId, { type: 'incident.changed', incidentId: id, monitorId: incident.monitorId });
+    return view;
   }
 }

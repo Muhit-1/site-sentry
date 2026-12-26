@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { applyCheck, type CheckOutcome } from '@sitesentry/shared';
 import { runHttpCheck, type CheckConfig } from '../checks/http-check.js';
 import type { TargetPolicy } from '../checks/ssrf.js';
+import { LiveService } from '../live/live.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { MonitorEvents } from './monitor-events.js';
 import { TARGET_POLICY } from './target-policy.js';
@@ -13,6 +14,7 @@ export class CheckRunner {
   constructor(
     private readonly prisma: PrismaService,
     private readonly events: MonitorEvents,
+    private readonly live: LiveService,
     @Inject(TARGET_POLICY) private readonly policy: TargetPolicy,
   ) {}
 
@@ -87,12 +89,12 @@ export class CheckRunner {
         },
       });
 
-      return step.changed
-        ? { monitor, change: step.changed }
-        : null;
+      return { monitor, change: step.changed };
     });
+    if (!changed) return;
+    this.live.publish(changed.monitor.workspaceId, { type: 'monitor.checked', monitorId });
 
-    if (changed) {
+    if (changed.change) {
       this.logger.log(`Monitor "${changed.monitor.name}" went ${changed.change.from} → ${changed.change.to}`);
       this.events.emitStateChanged({
         monitorId,
