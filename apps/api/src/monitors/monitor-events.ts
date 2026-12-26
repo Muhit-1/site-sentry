@@ -13,6 +13,12 @@ export interface MonitorStateChanged {
   at: Date;
 }
 
+export interface MonitorPausedChanged {
+  monitorId: string;
+  workspaceId: string;
+  paused: boolean;
+}
+
 /**
  * In-process events about monitors. Incidents, alerts and live updates listen here, so the checker
  * does not need to know about them.
@@ -20,6 +26,18 @@ export interface MonitorStateChanged {
 @Injectable()
 export class MonitorEvents {
   private readonly emitter = new EventEmitter();
+
+  onPausedChanged(listener: (event: MonitorPausedChanged) => void | Promise<void>): () => void {
+    const wrapped = (event: MonitorPausedChanged) => {
+      Promise.resolve(listener(event)).catch(() => undefined);
+    };
+    this.emitter.on('paused-changed', wrapped);
+    return () => this.emitter.off('paused-changed', wrapped);
+  }
+
+  emitPausedChanged(event: MonitorPausedChanged): void {
+    this.emitter.emit('paused-changed', event);
+  }
 
   onStateChanged(listener: (event: MonitorStateChanged) => void | Promise<void>): () => void {
     const wrapped = (event: MonitorStateChanged) => {

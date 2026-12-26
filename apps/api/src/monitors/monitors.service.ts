@@ -17,6 +17,7 @@ import type { Monitor } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CheckRunner } from './check-runner.service.js';
 import { CheckScheduler } from './check-scheduler.service.js';
+import { MonitorEvents } from './monitor-events.js';
 import { TARGET_POLICY } from './target-policy.js';
 
 const SPARK_POINTS = 12;
@@ -72,6 +73,7 @@ export class MonitorsService {
     private readonly prisma: PrismaService,
     private readonly scheduler: CheckScheduler,
     private readonly runner: CheckRunner,
+    private readonly events: MonitorEvents,
     @Inject(TARGET_POLICY) private readonly policy: TargetPolicy,
     @Inject(ENV) private readonly env: Env,
   ) {}
@@ -147,6 +149,7 @@ export class MonitorsService {
       await this.scheduler.schedule(monitor);
       void this.runner.checkMonitor(id).catch(() => undefined);
     }
+    this.events.emitPausedChanged({ monitorId: id, workspaceId, paused });
     return (await this.withStats([monitor]))[0]!;
   }
 
