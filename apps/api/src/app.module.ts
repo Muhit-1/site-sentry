@@ -6,7 +6,9 @@ import { ConfigModule } from './config/config.module.js';
 import { ENV, type Env } from './config/env.js';
 import { HealthController } from './health/health.controller.js';
 import { MailModule } from './mail/mail.module.js';
+import { MonitorsModule } from './monitors/monitors.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { WorkspaceModule } from './workspace/workspace.module.js';
 import { RedisModule } from './redis/redis.module.js';
 
 @Module({
@@ -32,6 +34,8 @@ import { RedisModule } from './redis/redis.module.js';
     CommonModule,
     MailModule,
     AuthModule,
+    WorkspaceModule,
+    MonitorsModule,
   ],
   controllers: [HealthController],
 })

@@ -7,9 +7,12 @@ allowBuilds:
   "@prisma/engines": true
   argon2: true
   prisma: true
+  # Optional native speed-up for BullMQ. Not needed, so its install script stays blocked.
+  msgpackr-extract: false
 
 minimumReleaseAgeExclude:
   - "@fontsource-variable/familjen-grotesk@6.0.0"
   - "@fontsource-variable/martian-mono@6.0.0"
   - "@fontsource-variable/onest@6.0.0"
   - nodemailer@11.2.1
+  - bullmq@6.9.2

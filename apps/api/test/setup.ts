@@ -21,5 +21,12 @@ process.env.REDIS_URL = `${redisBase}/1`;
 process.env.APP_URL = 'http://localhost:3000';
 process.env.DEMO_ENABLED = 'true';
 process.env.DEMO_PASSWORD = 'demo-pass-1234';
+
+// Tests run checks by hand, so the background worker stays off. Tests use a local web server as the
+// thing to monitor, so private addresses are allowed unless a test turns them off.
+process.env.RUN_WORKER = 'false';
+process.env.ALLOW_PRIVATE_TARGETS = 'true';
+process.env.INTERNAL_ALLOWED_HOSTS = '';
+process.env.MAX_MONITORS_PER_WORKSPACE = '50';
 process.env.JWT_ACCESS_SECRET = 'test-access-secret-0123456789abcdef0123';
 process.env.JWT_REFRESH_SECRET = 'test-refresh-secret-0123456789abcdef012';

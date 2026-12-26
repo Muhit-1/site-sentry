@@ -10,6 +10,11 @@ const bool = z
   .default('false')
   .transform((v) => v === 'true');
 
+const boolDefaultTrue = z
+  .enum(['true', 'false'])
+  .default('true')
+  .transform((v) => v === 'true');
+
 export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   API_HOST: z.string().default('127.0.0.1'),
@@ -41,6 +46,18 @@ export const envSchema = z.object({
 
   DEMO_ENABLED: bool,
   DEMO_PASSWORD: z.string().default(''),
+
+  // --- Checks ---
+  /** Run the check worker inside this process. Turn off to run a separate worker. */
+  RUN_WORKER: boolDefaultTrue,
+  /**
+   * Let monitors reach private, loopback and link-local addresses and any port. Only for local
+   * development. Never turn this on for a server that other people can add monitors to.
+   */
+  ALLOW_PRIVATE_TARGETS: bool,
+  /** Exact host names that skip the private-address block, such as the built-in demo target. */
+  INTERNAL_ALLOWED_HOSTS: z.string().default(''),
+  MAX_MONITORS_PER_WORKSPACE: z.coerce.number().int().min(1).default(50),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -53,6 +70,9 @@ export function parseEnv(source: Record<string, string | undefined> = process.en
   }
   const env = result.data;
   if (env.NODE_ENV === 'production') {
+    if (env.ALLOW_PRIVATE_TARGETS) {
+      throw new Error('Refusing to start in production with ALLOW_PRIVATE_TARGETS=true');
+    }
     const weak = [
       env.JWT_ACCESS_SECRET.startsWith('dev-') && 'JWT_ACCESS_SECRET',
       env.JWT_REFRESH_SECRET.startsWith('dev-') && 'JWT_REFRESH_SECRET',

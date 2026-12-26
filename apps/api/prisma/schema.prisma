@@ -19,6 +19,20 @@ enum Role {
   viewer
 }
 
+enum MonitorState {
+  UP
+  SUSPECT
+  DOWN
+  RECOVERING
+  PAUSED
+  MAINTENANCE
+}
+
+enum HttpMethod {
+  GET
+  HEAD
+}
+
 model User {
   id              String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
   email           String    @unique
@@ -43,6 +57,7 @@ model Workspace {
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   memberships Membership[]
+  monitors    Monitor[]
 
   @@map("workspaces")
 }
@@ -87,4 +102,58 @@ model EmailVerificationToken {
 
   @@index([userId])
   @@map("email_verification_tokens")
+}
+
+model Monitor {
+  id             String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  workspaceId    String       @map("workspace_id") @db.Uuid
+  name           String
+  url            String
+  method         HttpMethod   @default(GET)
+  intervalSec    Int          @default(60) @map("interval_sec")
+  timeoutMs      Int          @default(10000) @map("timeout_ms")
+  /// null means any 2xx response counts as up.
+  expectedStatus Int?         @map("expected_status")
+  keyword        String?
+  state          MonitorState @default(UP)
+  failCount      Int          @default(0) @map("fail_count")
+  successCount   Int          @default(0) @map("success_count")
+  paused         Boolean      @default(false)
+
+  // Latest result, kept on the row so lists do not need to query the time series.
+  lastCheckedAt  DateTime? @map("last_checked_at") @db.Timestamptz(3)
+  lastLatencyMs  Int?      @map("last_latency_ms")
+  lastStatusCode Int?      @map("last_status_code")
+  lastError      String?   @map("last_error")
+  stateChangedAt DateTime  @default(now()) @map("state_changed_at") @db.Timestamptz(3)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@map("monitors")
+}
+
+/// A TimescaleDB hypertable (see the migration). Rows are kept for 30 days.
+/// There is deliberately no foreign key to monitors: on a hypertable every new chunk would copy it
+/// and lock the monitors table. The service deletes a monitor's results when the monitor is deleted.
+model CheckResult {
+  time       DateTime @db.Timestamptz(3)
+  monitorId  String   @map("monitor_id") @db.Uuid
+  ok         Boolean
+  statusCode Int?     @map("status_code")
+  latencyMs  Int?     @map("latency_ms")
+  dnsMs      Int?     @map("dns_ms")
+  connectMs  Int?     @map("connect_ms")
+  tlsMs      Int?     @map("tls_ms")
+  error      String?
+
+  @@id([monitorId, time])
+  /// Newest results of one monitor. Created by the monitors migration.
+  @@index([monitorId, time(sort: Desc)], map: "check_results_monitor_id_time_desc_idx")
+  /// Created by TimescaleDB when the hypertable was made. Kept for time-range queries.
+  @@index([time(sort: Desc)], map: "check_results_time_idx")
+  @@map("check_results")
 }
