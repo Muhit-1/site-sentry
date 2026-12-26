@@ -13,6 +13,7 @@ import { useQuery } from '@/lib/use-query';
 const NAV = [
   { href: '/dashboard', label: 'Dashboard' },
   { href: '/incidents', label: 'Incidents' },
+  { href: '/alerts', label: 'Alerts' },
 ];
 
 /** How many incidents are open right now, for the badge on the Incidents link. */
