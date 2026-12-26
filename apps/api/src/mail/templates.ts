@@ -118,3 +118,27 @@ export function inviteEmail(
     ),
   };
 }
+
+export function expiryWarningEmail(
+  to: string,
+  name: string | null,
+  d: { kind: 'ssl' | 'domain'; monitorName: string; subject: string; expiresAt: Date; daysLeft: string; monitorUrl: string },
+): Mail {
+  const what = d.kind === 'ssl' ? `The SSL certificate for ${d.subject}` : `The domain ${d.subject}`;
+  const past = d.daysLeft.endsWith('ago') || d.daysLeft === 'yesterday';
+  const verb = past ? 'expired' : 'expires';
+  const fix =
+    d.kind === 'ssl'
+      ? 'Renew the certificate (or check that automatic renewal is working) before visitors start seeing security warnings.'
+      : 'Renew the registration with your domain registrar before the site and its email stop working.';
+  const headline = oneLine(`${what} ${verb} ${d.daysLeft}`);
+  return {
+    to,
+    subject: headline,
+    text: `${hello(name)}\n\n${headline} (${when(d.expiresAt)}). It belongs to the monitor "${oneLine(d.monitorName)}".\n\n${fix}\n\nOpen the monitor: ${d.monitorUrl}`,
+    html: layout(
+      headline,
+      `<p>${escape(hello(name))}</p><p>${escape(headline)} (${escape(when(d.expiresAt))}). It belongs to the monitor <strong>${escape(d.monitorName)}</strong>.</p><p>${escape(fix)}</p>${button(d.monitorUrl, 'Open the monitor')}`,
+    ),
+  };
+}

@@ -200,9 +200,9 @@ export class StatusPagesService {
     const days = lastUtcDays(STATUS_HISTORY_DAYS);
     const since = new Date(`${days[0]}T00:00:00Z`);
 
-    const [daily, incidentDays, recent] =
+    const [daily, incidentDays, recent, windows] =
       ids.length === 0
-        ? [[], [], []]
+        ? [[], [], [], []]
         : await Promise.all([
             this.prisma.$queryRaw<DailyRow[]>`
               SELECT monitor_id::text, day, total, ok
@@ -218,6 +218,16 @@ export class StatusPagesService {
               orderBy: { openedAt: 'desc' },
               take: 20,
               select: { monitorId: true, openedAt: true, resolvedAt: true },
+            }),
+            this.prisma.maintenanceWindow.findMany({
+              where: {
+                monitors: { some: { monitorId: { in: ids } } },
+                endsAt: { gt: new Date() },
+                startsAt: { lt: new Date(Date.now() + 14 * 86_400_000) },
+              },
+              orderBy: { startsAt: 'asc' },
+              take: 10,
+              select: { title: true, startsAt: true, endsAt: true, monitors: { select: { monitorId: true } } },
             }),
           ]);
 
@@ -262,6 +272,14 @@ export class StatusPagesService {
         resolvedAt: i.resolvedAt?.toISOString() ?? null,
       })),
       notices: page.notices.map(noticeView),
+      maintenance: windows.map((w) => ({
+        title: w.title,
+        startsAt: w.startsAt.toISOString(),
+        endsAt: w.endsAt.toISOString(),
+        active: w.startsAt <= new Date(),
+        // Only the services this page shows; other monitors in the window stay private.
+        services: w.monitors.filter((m) => nameOf.has(m.monitorId)).map((m) => nameOf.get(m.monitorId)!),
+      })),
       generatedAt: new Date().toISOString(),
     };
 

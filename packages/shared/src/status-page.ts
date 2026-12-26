@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { PublicMaintenance } from './maintenance.js';
 import type { MonitorState } from './monitor-state.js';
 
 /** How many status pages one workspace may have. */
@@ -148,6 +149,8 @@ export interface PublicStatusPage {
   components: PublicComponent[];
   incidents: PublicIncident[];
   notices: NoticeView[];
+  /** Planned work that is happening now or starts in the next 14 days. */
+  maintenance: PublicMaintenance[];
   generatedAt: string;
 }
 
@@ -165,9 +168,9 @@ export function overallState(states: PublicState[]): PublicState {
   if (states.length === 0) return 'unknown';
   if (states.includes('outage')) return 'outage';
   if (states.includes('degraded')) return 'degraded';
-  if (states.every((s) => s === 'maintenance')) return 'maintenance';
-  if (states.includes('operational')) return 'operational';
-  return states.includes('maintenance') ? 'maintenance' : 'unknown';
+  // Planned work is worth saying up front, even when the other services are fine.
+  if (states.includes('maintenance')) return 'maintenance';
+  return states.includes('operational') ? 'operational' : 'unknown';
 }
 
 export const OVERALL_HEADLINE: Record<PublicState, string> = {

@@ -78,6 +78,13 @@ export interface MonitorView {
   lastError: string | null;
   stateChangedAt: string;
   createdAt: string;
+  /** When the site's SSL certificate expires, from the latest HTTPS check. */
+  sslExpiresAt: string | null;
+  sslIssuer: string | null;
+  /** When the domain registration expires, looked up about once a day. */
+  domainExpiresAt: string | null;
+  /** Set while a planned maintenance window covers this monitor. */
+  maintenanceUntil: string | null;
 }
 
 export interface MonitorListItem extends MonitorView {
@@ -113,6 +120,8 @@ export interface CheckOutcome {
   tlsMs: number | null;
   error: string | null;
   finalUrl: string | null;
+  /** The certificate the server presented, for HTTPS checks that got that far. */
+  cert?: { expiresAt: string; issuer: string | null } | null;
 }
 
 // ---- The state machine ------------------------------------------------------

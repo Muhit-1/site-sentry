@@ -47,7 +47,7 @@ interface SparkRow {
 const percent = (ok: number, total: number): number | null =>
   total === 0 ? null : Math.round((ok / total) * 10000) / 100;
 
-export function toView(m: Monitor): MonitorView {
+export function toView(m: Monitor, maintenanceUntil: Date | null = null): MonitorView {
   return {
     id: m.id,
     name: m.name,
@@ -65,6 +65,10 @@ export function toView(m: Monitor): MonitorView {
     lastError: m.lastError,
     stateChangedAt: m.stateChangedAt.toISOString(),
     createdAt: m.createdAt.toISOString(),
+    sslExpiresAt: m.sslExpiresAt?.toISOString() ?? null,
+    sslIssuer: m.sslIssuer,
+    domainExpiresAt: m.domainExpiresAt?.toISOString() ?? null,
+    maintenanceUntil: maintenanceUntil?.toISOString() ?? null,
   };
 }
 
@@ -250,7 +254,7 @@ export class MonitorsService {
     if (monitors.length === 0) return [];
     const ids = monitors.map((m) => m.id);
 
-    const [uptime, spark] = await Promise.all([
+    const [uptime, spark, windows] = await Promise.all([
       this.prisma.$queryRaw<UptimeRow[]>`
         SELECT monitor_id::text,
                (count(*) FILTER (WHERE time > now() - interval '24 hours'))::int            AS total24,
@@ -267,7 +271,16 @@ export class MonitorsService {
           FROM check_results
          WHERE monitor_id = ANY(${ids}::uuid[]) AND time > now() - interval '1 hour'
          GROUP BY 1, 2`,
+      this.prisma.maintenanceWindowMonitor.findMany({
+        where: { monitorId: { in: ids }, window: { startsAt: { lte: new Date() }, endsAt: { gt: new Date() } } },
+        select: { monitorId: true, window: { select: { endsAt: true } } },
+      }),
     ]);
+    const maintenanceUntil = new Map<string, Date>();
+    for (const w of windows) {
+      const known = maintenanceUntil.get(w.monitorId);
+      if (!known || w.window.endsAt > known) maintenanceUntil.set(w.monitorId, w.window.endsAt);
+    }
 
     const uptimeById = new Map(uptime.map((u) => [u.monitor_id, u]));
     const sparkById = new Map<string, Map<number, number | null>>();
@@ -290,7 +303,7 @@ export class MonitorsService {
     return monitors.map((m) => {
       const u = uptimeById.get(m.id);
       return {
-        ...toView(m),
+        ...toView(m, maintenanceUntil.get(m.id) ?? null),
         uptime24h: u ? percent(u.ok24, u.total24) : null,
         uptime30d: u ? percent(u.ok30, u.total30) : null,
         spark: slotsFor(m.id),

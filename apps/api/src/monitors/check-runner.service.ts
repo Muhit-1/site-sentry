@@ -54,10 +54,24 @@ export class CheckRunner {
       const monitor = await tx.monitor.findUnique({ where: { id: monitorId } });
       if (!monitor || monitor.paused) return null; // changed while the check was running
 
-      const step = applyCheck(
-        { state: monitor.state, failCount: monitor.failCount, successCount: monitor.successCount },
-        outcome.ok,
-      );
+      // During planned maintenance the result is kept, but the state is frozen: no incident, no alert.
+      const inMaintenance =
+        (await tx.maintenanceWindowMonitor.count({
+          where: { monitorId, window: { startsAt: { lte: at }, endsAt: { gt: at } } },
+        })) > 0;
+      // Coming out of maintenance starts again from a clean slate: UP, or DOWN when an incident from
+      // before the window is still open, so that incident can still recover and close.
+      const leaving = !inMaintenance && monitor.state === 'MAINTENANCE';
+      const stillOpen = leaving && (await tx.incident.count({ where: { monitorId, status: { not: 'RESOLVED' } } })) > 0;
+      const step = inMaintenance
+        ? { state: 'MAINTENANCE' as const, failCount: 0, successCount: 0, changed: null }
+        : applyCheck(
+            leaving
+              ? { state: stillOpen ? 'DOWN' : 'UP', failCount: 0, successCount: 0 }
+              : { state: monitor.state, failCount: monitor.failCount, successCount: monitor.successCount },
+            outcome.ok,
+          );
+      const entered = step.state !== monitor.state && (step.state === 'MAINTENANCE' || monitor.state === 'MAINTENANCE');
 
       await tx.checkResult.createMany({
         data: [
@@ -85,7 +99,15 @@ export class CheckRunner {
           lastLatencyMs: outcome.latencyMs,
           lastStatusCode: outcome.statusCode,
           lastError: outcome.error,
-          ...(step.changed ? { stateChangedAt: at } : {}),
+          ...(step.changed || entered ? { stateChangedAt: at } : {}),
+          // A renewed certificate moves the date, so the warnings start over.
+          ...(outcome.cert
+            ? {
+                sslExpiresAt: new Date(outcome.cert.expiresAt),
+                sslIssuer: outcome.cert.issuer,
+                ...(monitor.sslExpiresAt?.toISOString() !== outcome.cert.expiresAt ? { sslWarnStage: null } : {}),
+              }
+            : {}),
         },
       });
 

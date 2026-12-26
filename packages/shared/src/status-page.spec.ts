@@ -48,7 +48,7 @@ describe('overallState', () => {
   it('reports the worst state', () => {
     expect(overallState(['operational', 'degraded', 'outage'])).toBe('outage');
     expect(overallState(['operational', 'degraded'])).toBe('degraded');
-    expect(overallState(['operational', 'maintenance'])).toBe('operational');
+    expect(overallState(['operational', 'maintenance'])).toBe('maintenance');
     expect(overallState(['maintenance', 'maintenance'])).toBe('maintenance');
     expect(overallState(['unknown', 'operational'])).toBe('operational');
     expect(overallState([])).toBe('unknown');

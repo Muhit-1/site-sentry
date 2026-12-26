@@ -58,6 +58,8 @@ export const envSchema = z.object({
   /** Exact host names that skip the private-address block, such as the built-in demo target. */
   INTERNAL_ALLOWED_HOSTS: z.string().default(''),
   MAX_MONITORS_PER_WORKSPACE: z.coerce.number().int().min(1).default(50),
+  /** Where domain registration dates are looked up (RDAP). The domain name is added at the end. */
+  RDAP_URL: z.string().url().default('https://rdap.org/domain/'),
 });
 
 export type Env = z.infer<typeof envSchema>;

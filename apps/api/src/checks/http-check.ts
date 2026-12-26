@@ -1,6 +1,7 @@
 import http from 'node:http';
 import https from 'node:https';
 import { isIP } from 'node:net';
+import type { TLSSocket } from 'node:tls';
 import type { CheckOutcome } from '@sitesentry/shared';
 import { parseTarget, resolveTarget, TargetError, type ResolvedTarget, type TargetPolicy } from './ssrf.js';
 
@@ -25,6 +26,7 @@ interface Hop {
   connectMs: number | null;
   tlsMs: number | null;
   totalMs: number;
+  cert: { expiresAt: string; issuer: string | null } | null;
 }
 
 /** Turns a low-level network error into a sentence a person can act on. */
@@ -64,6 +66,7 @@ function requestOnce(target: ResolvedTarget, config: CheckConfig, deadlineMs: nu
     const started = performance.now();
     let connectMs: number | null = null;
     let tlsMs: number | null = null;
+    let cert: Hop['cert'] = null;
     const chunks: Buffer[] = [];
     let received = 0;
 
@@ -106,6 +109,7 @@ function requestOnce(target: ResolvedTarget, config: CheckConfig, deadlineMs: nu
             connectMs,
             tlsMs,
             totalMs: Math.round(performance.now() - started),
+            cert,
           }),
         );
 
@@ -133,6 +137,13 @@ function requestOnce(target: ResolvedTarget, config: CheckConfig, deadlineMs: nu
       });
       socket.once('secureConnect', () => {
         tlsMs = Math.round(performance.now() - started) - (connectMs ?? 0);
+        // Remember when the certificate runs out, so expiry can be warned about weeks ahead.
+        const peer = (socket as TLSSocket).getPeerCertificate?.();
+        const expires = peer?.valid_to ? new Date(peer.valid_to) : null;
+        if (expires && !Number.isNaN(expires.getTime())) {
+          const issuer = peer.issuer?.O ?? peer.issuer?.CN ?? null;
+          cert = { expiresAt: expires.toISOString(), issuer: Array.isArray(issuer) ? (issuer[0] ?? null) : issuer };
+        }
       });
     });
     req.on('error', (err) => done(() => reject(err)));
@@ -189,6 +200,7 @@ export async function runHttpCheck(config: CheckConfig, policy: TargetPolicy): P
         tlsMs: result.tlsMs,
         error: null,
         finalUrl: current,
+        cert: result.cert,
       };
 
       const statusOk =

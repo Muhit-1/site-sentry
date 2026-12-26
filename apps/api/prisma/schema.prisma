@@ -87,6 +87,7 @@ model User {
   incidentEvents        IncidentEvent[]
   alertChannels         AlertChannel[]
   invitesSent           Invite[]
+  maintenancePlanned    MaintenanceWindow[]
 
   @@map("users")
 }
@@ -105,6 +106,7 @@ model Workspace {
   alertChannels AlertChannel[]
   statusPages   StatusPage[]
   invites       Invite[]
+  maintenance   MaintenanceWindow[]
 
   @@map("workspaces")
 }
@@ -174,12 +176,22 @@ model Monitor {
   lastError      String?   @map("last_error")
   stateChangedAt DateTime  @default(now()) @map("state_changed_at") @db.Timestamptz(3)
 
+  // Certificate and domain expiry. The warn stage is the last warning sent (14, 7 or 1 days), so
+  // each warning goes out once; it resets when the date moves (a renewal).
+  sslExpiresAt    DateTime? @map("ssl_expires_at") @db.Timestamptz(3)
+  sslIssuer       String?   @map("ssl_issuer")
+  sslWarnStage    Int?      @map("ssl_warn_stage")
+  domainExpiresAt DateTime? @map("domain_expires_at") @db.Timestamptz(3)
+  domainCheckedAt DateTime? @map("domain_checked_at") @db.Timestamptz(3)
+  domainWarnStage Int?      @map("domain_warn_stage")
+
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   workspace   Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   incidents   Incident[]
   statusPages StatusPageMonitor[]
+  maintenance MaintenanceWindowMonitor[]
 
   @@index([workspaceId])
   @@map("monitors")
@@ -360,4 +372,35 @@ model Invite {
 
   @@index([workspaceId, email])
   @@map("invites")
+}
+
+/// Planned work. While a window is active its monitors are still checked, but failures open no
+/// incident and send no alert, and the public page says "under maintenance".
+model MaintenanceWindow {
+  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  title       String
+  startsAt    DateTime @map("starts_at") @db.Timestamptz(3)
+  endsAt      DateTime @map("ends_at") @db.Timestamptz(3)
+  createdById String?  @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  workspace Workspace                  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy User?                      @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  monitors  MaintenanceWindowMonitor[]
+
+  @@index([workspaceId, endsAt])
+  @@map("maintenance_windows")
+}
+
+model MaintenanceWindowMonitor {
+  windowId  String @map("window_id") @db.Uuid
+  monitorId String @map("monitor_id") @db.Uuid
+
+  window  MaintenanceWindow @relation(fields: [windowId], references: [id], onDelete: Cascade)
+  monitor Monitor           @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+
+  @@id([windowId, monitorId])
+  @@index([monitorId])
+  @@map("maintenance_window_monitors")
 }
