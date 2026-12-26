@@ -2,7 +2,8 @@
 
 import type { LoginInput, RegisterInput, Session, WorkspaceSummary } from '@sitesentry/shared';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { api, hasSessionHint, onSessionChange, refreshSession, setSession } from './api';
+import { api, hasSessionHint, onSessionChange, refreshSession, setActiveWorkspace, setSession } from './api';
+import { hasRole, type Role } from '@sitesentry/shared';
 
 type Status = 'loading' | 'authenticated' | 'anonymous';
 
@@ -26,6 +27,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const off = onSessionChange((s) => {
+      setActiveWorkspace(s?.workspaces[0]?.id ?? null);
       setLocal(s);
       setStatus(s ? 'authenticated' : 'anonymous');
     });
@@ -66,4 +68,10 @@ export function useAuth(): AuthState {
   const ctx = useContext(Context);
   if (!ctx) throw new Error('useAuth must be used inside <AuthProvider>');
   return ctx;
+}
+
+/** True when the user's role in the current workspace is at least `minimum`. */
+export function useCan(minimum: Role): boolean {
+  const { workspace } = useAuth();
+  return workspace ? hasRole(workspace.role, minimum) : false;
 }

@@ -19,6 +19,12 @@ const listeners = new Set<(s: Session | null) => void>();
 
 export const getAccessToken = (): string | null => accessToken;
 
+let activeWorkspaceId: string | null = null;
+/** The workspace every request is made for, sent as X-Workspace-Id. Set by the auth provider. */
+export function setActiveWorkspace(id: string | null): void {
+  activeWorkspaceId = id;
+}
+
 /** True when the server left its "you have a session" flag, so a silent refresh can succeed. */
 export const hasSessionHint = (): boolean =>
   typeof document !== 'undefined' && /(?:^|;\s*)ss_session=1(?:;|$)/.test(document.cookie);
@@ -78,7 +84,8 @@ interface Options {
 }
 
 export async function api<T>(path: string, options: Options = {}): Promise<T> {
-  const { method = 'GET', body, auth = true, workspaceId, signal } = options;
+  const { method = 'GET', body, auth = true, signal } = options;
+  const workspaceId = options.workspaceId ?? (auth ? activeWorkspaceId : null);
 
   const send = (): Promise<Response> =>
     fetch(`${BASE}${path}`, {
