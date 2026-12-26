@@ -2,12 +2,14 @@ import { randomBytes } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Inject,
   Injectable,
   Logger,
   UnauthorizedException,
 } from '@nestjs/common';
-import type { LoginInput, RegisterInput, Session } from '@sitesentry/shared';
+import type { LoginInput, PasswordChangeInput, RegisterInput, Session } from '@sitesentry/shared';
+import { DEMO_EMAIL } from './demo-account.service.js';
 import { ENV, type Env } from '../config/env.js';
 import { MailService } from '../mail/mail.service.js';
 import { verificationEmail } from '../mail/templates.js';
@@ -159,6 +161,41 @@ export class AuthService {
       throw new BadRequestException({ statusCode: 400, message: 'Your email is already confirmed.' });
     }
     await this.sendVerification(user.id, user.email, user.name);
+  }
+
+  async updateProfile(userId: string, name: string, accessToken: string): Promise<Session> {
+    await this.assertNotDemoUser(userId);
+    await this.prisma.user.update({ where: { id: userId }, data: { name } });
+    return this.buildSession(userId, accessToken);
+  }
+
+  /**
+   * Changes the password after checking the current one. Every other session is signed out, and
+   * this browser gets a fresh one.
+   */
+  async changePassword(userId: string, input: PasswordChangeInput): Promise<IssuedSession> {
+    await this.assertNotDemoUser(userId);
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    if (!(await this.passwords.verify(user.passwordHash, input.currentPassword))) {
+      throw new BadRequestException({
+        statusCode: 400,
+        message: 'Your current password is not right.',
+        fields: { currentPassword: 'This is not your current password' },
+      });
+    }
+    const passwordHash = await this.passwords.hash(input.newPassword);
+    await this.prisma.$transaction([
+      this.prisma.user.update({ where: { id: userId }, data: { passwordHash } }),
+      this.prisma.refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } }),
+    ]);
+    return this.issue(userId);
+  }
+
+  private async assertNotDemoUser(userId: string): Promise<void> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
+    if (user?.email === DEMO_EMAIL) {
+      throw new ForbiddenException({ statusCode: 403, message: 'The demo account cannot be changed.' });
+    }
   }
 
   /** The session for an already-authenticated user (used by GET /auth/me). */

@@ -86,6 +86,7 @@ model User {
   acknowledgedIncidents Incident[]
   incidentEvents        IncidentEvent[]
   alertChannels         AlertChannel[]
+  invitesSent           Invite[]
 
   @@map("users")
 }
@@ -103,6 +104,7 @@ model Workspace {
   incidents     Incident[]
   alertChannels AlertChannel[]
   statusPages   StatusPage[]
+  invites       Invite[]
 
   @@map("workspaces")
 }
@@ -339,4 +341,23 @@ model StatusNotice {
 
   @@index([statusPageId, createdAt(sort: Desc)])
   @@map("status_notices")
+}
+
+/// An invitation to join a workspace, sent by email. The link holds a secret; only its hash is kept.
+model Invite {
+  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  workspaceId String    @map("workspace_id") @db.Uuid
+  email       String
+  role        Role
+  tokenHash   String    @unique @map("token_hash")
+  invitedById String?   @map("invited_by_id") @db.Uuid
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(3)
+  acceptedAt  DateTime? @map("accepted_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  invitedBy User?     @relation(fields: [invitedById], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, email])
+  @@map("invites")
 }

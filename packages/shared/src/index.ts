@@ -6,3 +6,4 @@ export * from './monitor.js';
 export * from './incident.js';
 export * from './alert.js';
 export * from './status-page.js';
+export * from './team.js';

@@ -6,12 +6,17 @@ import {
   HttpCode,
   Inject,
   NotFoundException,
+  Patch,
   Post,
   Req,
   Res,
   UseGuards,
 } from '@nestjs/common';
 import {
+  passwordChangeSchema,
+  profilePatchSchema,
+  type PasswordChangeInput,
+  type ProfilePatch,
   loginSchema,
   registerSchema,
   verifyEmailSchema,
@@ -93,6 +98,28 @@ export class AuthController {
   @UseGuards(AuthGuard)
   async me(@CurrentUser() user: AccessClaims, @Req() req: AuthedRequest): Promise<Session> {
     return this.auth.current(user.userId, req.headers.authorization!.slice(7));
+  }
+
+  @Patch('me')
+  @UseGuards(AuthGuard)
+  async updateMe(
+    @CurrentUser() user: AccessClaims,
+    @Req() req: AuthedRequest,
+    @Body(new ZodPipe(profilePatchSchema)) body: ProfilePatch,
+  ): Promise<Session> {
+    return this.auth.updateProfile(user.userId, body.name, req.headers.authorization!.slice(7));
+  }
+
+  @Post('password')
+  @HttpCode(200)
+  @UseGuards(AuthGuard)
+  async changePassword(
+    @CurrentUser() user: AccessClaims,
+    @Body(new ZodPipe(passwordChangeSchema)) body: PasswordChangeInput,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<Session> {
+    await this.limiter.hit(`password:user:${user.userId}`, 10, 15 * 60);
+    return this.respond(res, await this.auth.changePassword(user.userId, body));
   }
 
   @Post('verify-email')

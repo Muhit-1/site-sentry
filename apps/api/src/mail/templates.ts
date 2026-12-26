@@ -101,3 +101,20 @@ export function testAlertEmail(to: string, name: string | null, channelName: str
     ),
   };
 }
+
+export function inviteEmail(
+  to: string,
+  d: { workspaceName: string; invitedByName: string | null; role: string; url: string; days: number },
+): Mail {
+  const who = d.invitedByName ? oneLine(d.invitedByName) : 'Someone';
+  const workspace = oneLine(d.workspaceName);
+  return {
+    to,
+    subject: oneLine(`${who} invited you to ${workspace} on SiteSentry`),
+    text: `Hi,\n\n${who} invited you to join ${workspace} on SiteSentry as ${d.role}.\n\nAccept the invitation:\n${d.url}\n\nThe link works for ${d.days} days. If you did not expect this, ignore this email.`,
+    html: layout(
+      `Join ${workspace}`,
+      `<p>Hi,</p><p>${escape(who)} invited you to join <strong>${escape(workspace)}</strong> on SiteSentry as ${escape(d.role)}.</p>${button(d.url, 'Accept the invitation')}<p style="font-size:14px">The link works for ${d.days} days. If you did not expect this, ignore this email.</p>`,
+    ),
+  };
+}
