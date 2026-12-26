@@ -1,0 +1,79 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect, type ReactNode } from 'react';
+import { Wordmark } from '@/components/logo';
+import { Spinner } from '@/components/ui';
+import { useAuth } from '@/lib/auth';
+
+/** Pages that exist. Each page adds itself here when it is built. */
+const NAV = [{ href: '/dashboard', label: 'Dashboard' }];
+
+export default function AppLayout({ children }: { children: ReactNode }) {
+  const { status, session, workspace, logout } = useAuth();
+  const router = useRouter();
+  const pathname = usePathname();
+
+  useEffect(() => {
+    if (status === 'anonymous') router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+  }, [status, pathname, router]);
+
+  if (status !== 'authenticated' || !session) {
+    return (
+      <div className="flex min-h-screen items-center justify-center gap-2 text-ink-soft" role="status">
+        <Spinner /> Loading your workspace
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex min-h-screen flex-col">
+      <header className="border-b border-line bg-ground">
+        <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-x-8 gap-y-3 px-6 py-3">
+          <div className="flex items-center gap-4">
+            <Wordmark href="/dashboard" size={28} />
+            {workspace ? (
+              <span className="hidden items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-sm sm:inline-flex">
+                {workspace.name}
+                {workspace.isDemo ? (
+                  <span className="font-mono text-[10px] uppercase tracking-wide text-label">read only</span>
+                ) : null}
+              </span>
+            ) : null}
+          </div>
+
+          <nav aria-label="Main" className="order-3 flex w-full gap-1 overflow-x-auto sm:order-none sm:w-auto">
+            {NAV.map((item) => {
+              const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? 'page' : undefined}
+                  className={`rounded-full px-4 py-2 text-[15px] font-medium no-underline transition-colors ${
+                    active ? 'bg-ink text-ground' : 'text-ink-soft hover:bg-sunk'
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+
+          <div className="flex items-center gap-3 text-sm">
+            <span className="hidden max-w-[14rem] truncate text-ink-soft md:inline">{session.user.email}</span>
+            <button
+              type="button"
+              onClick={() => void logout().then(() => router.replace('/login'))}
+              className="min-h-11 cursor-pointer rounded-full border-[1.5px] border-ink px-4 font-semibold hover:bg-sunk"
+            >
+              Log out
+            </button>
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto w-full max-w-[1240px] flex-1 px-6 py-10">{children}</main>
+    </div>
+  );
+}

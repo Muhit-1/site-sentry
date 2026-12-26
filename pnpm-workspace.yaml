@@ -5,9 +5,11 @@ packages:
 # Packages that may run install scripts (pnpm blocks all others).
 allowBuilds:
   "@prisma/engines": true
+  argon2: true
   prisma: true
 
 minimumReleaseAgeExclude:
   - "@fontsource-variable/familjen-grotesk@6.0.0"
   - "@fontsource-variable/martian-mono@6.0.0"
   - "@fontsource-variable/onest@6.0.0"
+  - nodemailer@11.2.1
