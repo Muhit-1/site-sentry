@@ -21,8 +21,13 @@
   --color-forest-label: #93aaa0;
   --color-forest-line: #2a5043;
 
+  --color-forest-link: #d5e1db;
+  --color-forest-rule: #24493d;
+  --color-forest-mist: #cfe0d7;
+
   --color-down: #b23a1f;
   --color-down-light: #ff9b7a;
+  --color-down-soft: #ffb59c;
   --color-warn: #7a5200;
   --color-mint: #63cfa0;
 
@@ -43,6 +48,13 @@ html {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
+
+/* In-page links land below the top of the section, not flush against the edge. */
+[id] { scroll-margin-top: 24px; }
 
 body {
   min-height: 100vh;
